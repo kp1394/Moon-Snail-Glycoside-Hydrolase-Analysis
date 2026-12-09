@@ -70,21 +70,15 @@ follow it) is used in the reshaping step.
 # --- Load preliminary data ---------------------------------------------------
 
 # Whole-cell test (first preliminary run)
-prelim_test <- read.csv("Downloads/pNP-test-wholeCells-11082025_RStudio.csv")
+prelim_test <- read.csv("path_to/pNP-test-wholeCells-11082025_RStudio.csv")
 
 # Whole-cell comparison of isolates 438 and 610 across three substrates
-prelim_test <- read.csv("Desktop/GlycosideHydrolasePaper/pNP-test-438-610.csv")
+prelim_test <- read.csv("path_to/pNP-test-438-610.csv")
 names(prelim_test) <- c("time", "438-Control", "438-aGlu", "438-bGlu", "438-bGal", "610-Control", "610-aGlu", "610-bGlu", "610-bGal")
 
 # Isolate 610 cell fractions (CL, HSM, SM, HCL)
-prelim_test <- read.csv("Desktop/GlycosideHydrolasePaper/ExcelFiles/610-pNP-cell-fractions.csv")
-prelim_test <- read.csv("Desktop/GlycosideHydrolasePaper/ExcelFiles/610_cellfractions_bettergraph.csv")
+prelim_test <- read.csv("path_to/610_cellfractions_bettergraph.csv")
 names(prelim_test) <- c("time", "aGlu-CL", "bGlu-CL", "bGal-CL", "aGlu-HSM", "bGlu-HSM", "bGal-HSM", "aGlu-SM", "bGlu-SM", "bGal-SM", "aGlu-HCL", "bGlu-HCL", "bGal-HCL", "Control-CL", "Control-HSM", "Control-SM", "Control-HCL")
-
-# Isolate 610 cell fractions without the heated samples (CL and SM only).
-# This is the data set used in the reshaping steps below.
-prelim_test <- read.csv("Desktop/610_cellfractions_bettergraph_noheat.csv")
-names(prelim_test) <- c("time", "aGlu-CL", "bGlu-CL", "bGal-CL", "aGlu-SM", "bGlu-SM", "bGal-SM", "Control-CL", "Control-SM")
 
 
 # --- Reshape to long format --------------------------------------------------
@@ -123,7 +117,7 @@ Values in the input file are already averaged p-nitrophenol concentrations (mM).
 
 # --- Load data ---------------------------------------------------------------
 
-GH_Super_assay <- read.csv("Desktop/Supernatant_GHAssay_Avgs_corrected_pNPconc.csv")
+GH_Super_assay <- read.csv("path_to/Supernatant_GHAssay_Avgs_corrected_pNPconc.csv")
 names(GH_Super_assay) <- c("time", "Super-aGlu", "Super-Bglu", "Super-Bgal", "Super-BglcNAc", "Super-Bxyl", "Super-noSugar", "boil-aGlu", "boil-Bglu", "boil-Bgal", "boil-BglcNAc", "boil-Bxyl", "boil-noSugar", "Sugar-aGlu", "Sugar-Bglu", "Sugar-Bgal", "Sugar-BglcNAc", "Sugar-Bxyl", "Sugar-noSugar")
 
 
@@ -178,7 +172,7 @@ super_assay <- ggplot(data = super_assay_long, aes(x = factor(time), y = intensi
 
 # --- Save and display --------------------------------------------------------
 
-ggsave(plot = super_assay, file = "May11_TextureSupernatant_GHAssay_corrected_pNPconcentration.pdf", height = 6, width = 10)
+ggsave(plot = super_assay, file = "your_name_here.pdf", height = 6, width = 10)
 
 super_assay
 
@@ -202,7 +196,7 @@ library(tidyverse)
 
 # Long-format data: one row per measurement, with columns for time, fraction,
 # sugar, bio_rep (biological replicate), and pNP_conc (p-nitrophenol, mM)
-superAbs_SD <- read.csv("Desktop/FromDesktop/Supernatant_Assay/Texture_supernatant_long_stdError.csv")
+superAbs_SD <- read.csv("path_to/Texture_supernatant_long_stdError.csv")
 
 
 # --- Summarize replicates ----------------------------------------------------
@@ -274,7 +268,7 @@ plot_sd <- ggplot(bio_summ, aes(x = factor(time), y = mean, fill = sugar)) +
 plot_sd
 
 
-ggsave(plot = plot_sd, file = "May19_TextureSupernatant_GHAssay_corrected_pNPconcentration_stdev_newColors.pdf", height = 6, width = 10)
+ggsave(plot = plot_sd, file = "your_name_here.pdf", height = 6, width = 10)
 
 ```
 
@@ -302,7 +296,7 @@ library(tidyverse)
 
 # Wide-format data: one column per substrate, plus columns for Sample,
 # Timepoint, SampleType (Firm or Fragile), and Biorep (biological replicate)
-EC_abs <- read.csv("Desktop/FromDesktop/EggCollarProtein_rough.csv")
+EC_abs <- read.csv("path_to/EggCollarProtein_rough.csv")
 
 
 # --- Reshape to long format --------------------------------------------------
@@ -388,7 +382,7 @@ ec_plot <- ggplot(bio_summ, aes(x = Timepoint, y = mean, fill = Substrate)) +
 
 ec_plot
 
-ggsave(plot = ec_plot, file = "June3_EggCollarExtraction_B_mM_newColors.pdf", height = 6, width = 8)
+ggsave(plot = ec_plot, file = "your_name_here.pdf", height = 6, width = 8)
 
 
 ```
