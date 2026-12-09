@@ -1,0 +1,394 @@
+---
+title: "Glycoside_Hydrolases"
+author: "karlapiedl"
+date: "2025-11-09"
+output: html_document
+---
+
+<!--
+Glycoside hydrolase (GH) activity assays: analysis and figures
+
+Author: Karla Piedl
+
+Purpose:
+  Analyzes output from colorimetric glycoside hydrolase assays and makes the
+  figures. Each assay incubates a sample with a p-nitrophenyl (pNP) glycoside
+  substrate. When a glycoside hydrolase cleaves the substrate, it releases
+  p-nitrophenol, which is measured over time. More p-nitrophenol means more
+  enzyme activity against that sugar.
+
+pNP substrates (abbreviations used in column names):
+  aGlu / aGlucose      = alpha-glucose
+  bGlu / Bglu          = beta-glucose
+  bGal / Bgal          = beta-galactose
+  BglcNAc / bGlcNAc    = beta-N-acetylglucosamine
+  Bxyl / Bxylose       = beta-xylose
+  bGlcAcid             = beta-glucuronic acid
+  Control / noSugar    = no substrate (background control)
+
+Sections:
+  1. Preliminary tests: whole cells and cell fractions (data reshaping only)
+  2. Supernatant GH assay: averaged data, no error bars
+  3. Supernatant GH assay: biological replicates with standard deviation
+  4. Egg collar protein extract GH assay, with standard error
+
+Input files:
+  All input data are CSV files read with paths relative to the working
+  directory (see each read.csv() call). Update the paths to match where the
+  data files are stored on your computer before running.
+
+Output files:
+  Each figure section saves a PDF with ggsave() to the working directory.
+-->
+
+
+# Setup
+
+Load the packages used throughout the notebook.
+
+```{r setup-packages}
+
+# dplyr: data manipulation (group_by, summarise, mutate)
+# tidyr: reshaping data from wide to long format (pivot_longer)
+# ggplot2: plotting
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+
+```
+
+
+# 1. Preliminary tests: whole cells and cell fractions
+
+Early pNP assays testing whole cells and cell fractions of isolates 438 and 610.
+Each `read.csv()` call below loads a different preliminary data set into the same
+object (`prelim_test`), so only the last file read (and the column names that
+follow it) is used in the reshaping step.
+
+```{r prelim-load-and-reshape}
+
+# --- Load preliminary data ---------------------------------------------------
+
+# Whole-cell test (first preliminary run)
+prelim_test <- read.csv("Downloads/pNP-test-wholeCells-11082025_RStudio.csv")
+
+# Whole-cell comparison of isolates 438 and 610 across three substrates
+prelim_test <- read.csv("Desktop/GlycosideHydrolasePaper/pNP-test-438-610.csv")
+names(prelim_test) <- c("time", "438-Control", "438-aGlu", "438-bGlu", "438-bGal", "610-Control", "610-aGlu", "610-bGlu", "610-bGal")
+
+# Isolate 610 cell fractions (CL, HSM, SM, HCL)
+prelim_test <- read.csv("Desktop/GlycosideHydrolasePaper/ExcelFiles/610-pNP-cell-fractions.csv")
+prelim_test <- read.csv("Desktop/GlycosideHydrolasePaper/ExcelFiles/610_cellfractions_bettergraph.csv")
+names(prelim_test) <- c("time", "aGlu-CL", "bGlu-CL", "bGal-CL", "aGlu-HSM", "bGlu-HSM", "bGal-HSM", "aGlu-SM", "bGlu-SM", "bGal-SM", "aGlu-HCL", "bGlu-HCL", "bGal-HCL", "Control-CL", "Control-HSM", "Control-SM", "Control-HCL")
+
+# Isolate 610 cell fractions without the heated samples (CL and SM only).
+# This is the data set used in the reshaping steps below.
+prelim_test <- read.csv("Desktop/610_cellfractions_bettergraph_noheat.csv")
+names(prelim_test) <- c("time", "aGlu-CL", "bGlu-CL", "bGal-CL", "aGlu-SM", "bGlu-SM", "bGal-SM", "Control-CL", "Control-SM")
+
+
+# --- Reshape to long format --------------------------------------------------
+
+# Column names have the form "sugar-fraction" (e.g., "aGlu-CL").
+# pivot_longer() turns each of these columns into rows and splits the name at
+# the "-" into separate "sugar" and "fraction" columns.
+prelim_long <- prelim_test %>%
+  pivot_longer(cols = -time,
+               names_to = c("sugar", "fraction"), #these may have to switch depending on how the excel sheet is set up
+               names_sep = "-",
+               values_to = "intensity")
+
+# Set the order in which substrates and fractions appear in plots
+prelim_long <- prelim_long %>%
+  mutate(sugar = factor(sugar,
+                         levels = c("Control", "aGlu", "bGlu", "bGal")),
+         fraction = factor(fraction,
+                           levels = c("CL", "HCL", "SM", "HSM"))) #adjust as needed for cell fractions
+
+```
+
+
+# 2. Supernatant GH assay (averaged data)
+
+Glycoside hydrolase activity in culture supernatant against five pNP substrates
+plus a no-substrate control. Three sample types are compared:
+
+* `Super`: supernatant
+* `boil`: boiled supernatant (heat-inactivated control)
+* `Sugar`: substrate-only control
+
+Values in the input file are already averaged p-nitrophenol concentrations (mM).
+
+```{r}
+
+# --- Load data ---------------------------------------------------------------
+
+GH_Super_assay <- read.csv("Desktop/Supernatant_GHAssay_Avgs_corrected_pNPconc.csv")
+names(GH_Super_assay) <- c("time", "Super-aGlu", "Super-Bglu", "Super-Bgal", "Super-BglcNAc", "Super-Bxyl", "Super-noSugar", "boil-aGlu", "boil-Bglu", "boil-Bgal", "boil-BglcNAc", "boil-Bxyl", "boil-noSugar", "Sugar-aGlu", "Sugar-Bglu", "Sugar-Bgal", "Sugar-BglcNAc", "Sugar-Bxyl", "Sugar-noSugar")
+
+
+# --- Reshape to long format --------------------------------------------------
+
+# split column names into "fraction" and "sugar" -  names have the form "fraction-sugar" (e.g., "Super-aGlu")
+super_assay_long <- GH_Super_assay %>%
+  pivot_longer(cols = -time,
+               names_to = c("fraction", "sugar"),
+               names_sep = "-",
+               values_to = "intensity")
+
+# order the sample types (rows) and substrates (columns) in the plot
+super_assay_long <- super_assay_long %>%
+  mutate(fraction = factor(fraction,
+                           levels = c("Super", "boil", "Sugar")),
+         sugar = factor(sugar,
+                        levels = c("aGlu", "Bglu", "Bgal", "BglcNAc", "Bxyl", "noSugar")))
+
+
+# --- Plot --------------------------------------------------------------------
+
+# Bar chart of p-nitrophenol concentration at each time point.
+# facet_grid() makes one panel per sample type (rows) and substrate (columns).
+super_assay <- ggplot(data = super_assay_long, aes(x = factor(time), y = intensity, fill = sugar)) +
+  geom_col(position = "dodge") +
+  facet_grid(fraction ~ sugar) +
+  theme_classic() +
+  labs(x = "Time (h)",
+       y = "p-Nitrophenol Concentration (mM)") +
+  # Custom color for each substrate, and readable names for the legend
+  scale_fill_manual(values = c(aGlu = "#47A",
+                               Bglu = "#6CE",
+                               Bgal = "#283",
+                               BglcNAc = "#CB4",
+                               Bxyl = "#E73",
+                               noSugar = "#E37"),
+                    labels = c(aGlu = "a-glucose",
+                               Bglu = "b-glucose",
+                               Bgal = "b-galactose",
+                               BglcNAc = "b-N-glucosamine",
+                               Bxyl = "b-xylose",
+                               noSugar = "no sugar"),
+                    name = "pNP-glycans") +
+  # Hide the legend (panel titles already name each substrate) and
+  # enlarge axis text
+  theme(legend.position = "none",
+        axis.title = element_text(size = 12,
+                                  face = "bold"),
+        axis.text = element_text(size = 11))
+
+
+# --- Save and display --------------------------------------------------------
+
+ggsave(plot = super_assay, file = "May11_TextureSupernatant_GHAssay_corrected_pNPconcentration.pdf", height = 6, width = 10)
+
+super_assay
+
+```
+
+
+# 3. Supernatant GH assay with standard deviation
+
+The same supernatant experiment as Section 2, but starting from the individual
+measurements so that error bars can be calculated. Technical replicates are
+averaged first, then biological replicates are summarized. Error bars show
+± 1 standard deviation of the biological replicates.
+
+```{r}
+
+# tidyverse loads dplyr, tidyr, ggplot2, and related packages
+library(tidyverse)
+
+
+# --- Load data ---------------------------------------------------------------
+
+# Long-format data: one row per measurement, with columns for time, fraction,
+# sugar, bio_rep (biological replicate), and pNP_conc (p-nitrophenol, mM)
+superAbs_SD <- read.csv("Desktop/FromDesktop/Supernatant_Assay/Texture_supernatant_long_stdError.csv")
+
+
+# --- Summarize replicates ----------------------------------------------------
+
+# Step 1: average the technical replicates within each biological replicate
+tech_avgs <- superAbs_SD %>%
+  group_by(time, fraction, sugar, bio_rep) %>%
+  summarise(
+    mean_tech = mean(pNP_conc),
+    .groups = "drop"
+  )
+
+# Step 2: summarize across biological replicates
+# (mean, standard deviation, number of replicates, standard error)
+bio_summ <- tech_avgs %>%
+  group_by(time, fraction, sugar) %>%
+  summarise(
+    mean = mean(mean_tech),
+    sd = sd(mean_tech),
+    n = n(),
+    se = sd/sqrt(n),
+    .groups = "drop"
+  )
+
+# Set the order of sample types (rows) and substrates (columns) in the plot
+bio_summ <- bio_summ %>%
+  mutate(fraction = factor(fraction,
+                           levels = c("Super", "Boiled", "Sugar")),
+         sugar = factor(sugar,
+                        levels = c("aGlu", "Bglu", "Bgal", "BglcNAc", "Bxyl", "Control")))
+
+
+# --- Plot --------------------------------------------------------------------
+
+# Bar chart of mean p-nitrophenol concentration with ± 1 SD error bars,
+# one panel per sample type (rows) and substrate (columns)
+plot_sd <- ggplot(bio_summ, aes(x = factor(time), y = mean, fill = sugar)) +
+  geom_col(position = "dodge") +
+  geom_errorbar(aes(ymin = mean - sd,
+                    ymax = mean + sd),
+                width = 0.2) +
+  facet_grid(fraction ~ sugar) +
+  theme_classic() +
+  labs(x = "Time (h)",
+       y = expression(italic(p) * "-Nitrophenol Concentration (mM)")) +
+  # Custom color for each substrate, and readable names for the legend
+  scale_fill_manual(values = c(aGlu = "#E59EDD",
+                               Bglu = "#FC6361",
+                               Bgal = "#FFD400",
+                               BglcNAc = "#92D050",
+                               Bxyl = "#00B0F0",
+                               Control = "#78206E"),
+                    labels = c(aGlu = "a-glucose",
+                               Bglu = "b-glucose",
+                               Bgal = "b-galactose",
+                               BglcNAc = "b-N-glucosamine",
+                               Bxyl = "b-xylose",
+                               Control = "no sugar"),
+                    name = "pNP-glycans") +
+  # Hide the legend and enlarge axis text
+  theme(legend.position = "none",
+        axis.title = element_text(size = 12,
+                                  face = "bold"),
+        axis.text = element_text(size = 11))
+
+
+# --- Display and save --------------------------------------------------------
+
+plot_sd
+
+
+ggsave(plot = plot_sd, file = "May19_TextureSupernatant_GHAssay_corrected_pNPconcentration_stdev_newColors.pdf", height = 6, width = 10)
+
+```
+
+
+# 4. Egg collar protein extract GH assay
+
+Glycoside hydrolase activity in protein extracted from firm and fragile egg
+collars, tested against six pNP substrates plus a no-substrate control.
+Technical replicates are averaged first, then biological replicates are
+summarized. Error bars show ± 1 standard error of the biological replicates.
+
+Sample types:
+
+* `EnzSug`: egg collar extract + substrate
+* `Sug`: substrate only (no extract) control
+* `BoilSug`: boiled (heat-inactivated) extract + substrate
+
+```{r egg-collar-extract}
+
+# tidyverse loads dplyr, tidyr, ggplot2, and related packages
+library(tidyverse)
+
+
+# --- Load data ---------------------------------------------------------------
+
+# Wide-format data: one column per substrate, plus columns for Sample,
+# Timepoint, SampleType (Firm or Fragile), and Biorep (biological replicate)
+EC_abs <- read.csv("Desktop/FromDesktop/EggCollarProtein_rough.csv")
+
+
+# --- Reshape to long format --------------------------------------------------
+
+# Put each substrate column into rows: one "Substrate" column and one
+# "Absorbance" column
+EC_long <- EC_abs %>%
+  pivot_longer(
+    cols = c(aGlucose, Bglucose, Bgalactose, bGlcNAc, Bxylose, bGlcAcid, Control),
+    names_to = "Substrate",
+    values_to = "Absorbance"
+  )
+
+
+# --- Summarize replicates ----------------------------------------------------
+
+# Step 1: average the technical replicates within each biological replicate
+tech_avgs <- EC_long %>%
+  group_by(Sample, Timepoint, SampleType, Substrate, Biorep) %>%
+  summarise(
+    mean_tech = mean(Absorbance),
+    .groups = "drop")
+
+# Step 2: summarize across biological replicates
+# (mean, standard deviation, number of replicates, standard error)
+bio_summ <- tech_avgs %>%
+  group_by(Sample, Timepoint, SampleType, Substrate) %>%
+  summarise(
+    mean = mean(mean_tech),
+    sd = sd(mean_tech),
+    n = n(),
+    se = sd / sqrt(n),
+    .groups = "drop")
+
+# Set the order of samples, substrates, and egg collar types in the plot
+bio_summ <- bio_summ %>%
+  mutate(Sample = factor(Sample,
+                           levels = c("EnzSug", "Sug", "BoilSug")),
+         Substrate = factor(Substrate,
+                        levels = c("aGlucose", "Bglucose", "Bgalactose", "bGlcNAc", "Bxylose", "bGlcAcid", "Control")),
+         SampleType = factor(SampleType,
+                             levels = c("Firm", "Fragile")))
+
+
+# --- Plot --------------------------------------------------------------------
+
+# Bar chart of mean p-nitrophenol concentration with ± 1 SE error bars.
+# Rows: each combination of sample and egg collar type; columns: substrates.
+ec_plot <- ggplot(bio_summ, aes(x = Timepoint, y = mean, fill = Substrate)) +
+  geom_col(position = "dodge") +
+  geom_errorbar(aes(ymin = mean - se,
+                    ymax = mean + se),
+                width = 0.2,
+                position = position_dodge(0.9)) +
+  facet_grid(Sample + SampleType ~ Substrate) +
+  theme_classic() +
+  labs(x = "Time (h)",
+       y = expression(italic(p) * "-Nitrophenol Concentration (mM)")) +
+  # Custom color for each substrate, and readable names for the legend
+  scale_fill_manual(values = c(aGlucose = "#E59EDD",
+                               Bglucose = "#FC6361",
+                               Bgalactose = "#FFD400",
+                               bGlcNAc = "#92D050",
+                               Bxylose = "#00B0F0",
+                               bGlcAcid = "#3E80FE",
+                               Control = "#78206E"),
+                    labels = c(aGlucose = "a-glucose",
+                               Bglucose = "b-glucose",
+                               Bgalactose = "b-galactose",
+                               bGlcNAc = "b-N-glucosamine",
+                               Bxylose = "b-xylose",
+                               bGlcAcid = "b-glucuronic acid",
+                               Control = "no sugar"),
+                    name = "pNP-glycans") +
+  # Hide the legend and enlarge axis text
+  theme(legend.position = "none",
+        axis.title = element_text(size = 12,
+                                  face = "bold"),
+        axis.text = element_text(size = 11))
+
+
+# --- Display and save --------------------------------------------------------
+
+ec_plot
+
+ggsave(plot = ec_plot, file = "June3_EggCollarExtraction_B_mM_newColors.pdf", height = 6, width = 8)
+
+
+```
